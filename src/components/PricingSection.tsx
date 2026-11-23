@@ -51,7 +51,7 @@ export const PricingSection = () => {
                 <span className="text-5xl font-extrabold text-primary">29€</span>
                 <span className="text-muted-foreground">/mes</span>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Durante los primeros 6 meses · Luego 39 €/mes
+                  Precio de lanzamiento · Primeros 6 meses · Luego 39 €/mes
                 </p>
               </div>
             </CardHeader>
