@@ -51,7 +51,7 @@ export const PricingSection = () => {
                 <span className="text-5xl font-extrabold text-primary">29€</span>
                 <span className="text-muted-foreground">/mes</span>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Luego <span className="line-through">39€/mes</span> · Precio beta garantizado de por vida
+                  Durante los primeros 6 meses · Luego 39 €/mes
                 </p>
               </div>
             </CardHeader>
@@ -74,7 +74,7 @@ export const PricingSection = () => {
               </Button>
 
               <p className="text-center text-xs text-muted-foreground">
-                Sin tarjeta de crédito · El precio beta se mantiene para siempre
+                Sin tarjeta de crédito · Sin permanencia
               </p>
             </CardContent>
           </Card>
