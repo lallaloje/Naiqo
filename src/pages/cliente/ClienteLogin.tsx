@@ -221,7 +221,27 @@ const ClienteLogin = () => {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Contraseña</label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-sm font-medium text-gray-700">Contraseña</label>
+              {mode === 'login' && (
+                <button
+                  type="button"
+                  className="text-xs text-pink-600 hover:underline"
+                  onClick={async () => {
+                    if (!email) { setError('Introduce tu email primero.'); return; }
+                    setLoading(true);
+                    const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email, {
+                      redirectTo: window.location.origin + '/cliente/reset-password',
+                    });
+                    setLoading(false);
+                    if (resetErr) { setError(resetErr.message); }
+                    else { setError(''); alert('Te hemos enviado un email para restablecer tu contraseña. Revisa también el spam.'); }
+                  }}
+                >
+                  ¿Olvidaste tu contraseña?
+                </button>
+              )}
+            </div>
             <div className="relative">
               <Input
                 value={password}
