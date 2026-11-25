@@ -326,17 +326,29 @@ const PublicBooking = () => {
       },
     }).catch(console.error);
     if (clientPhone) {
-      supabase.functions.invoke('send-whatsapp', {
-        body: {
-          type:        'cita_confirmada',
-          to:          clientPhone,
-          clientName:  form.client_name,
-          serviceName: selectedService.name,
-          salonName:   salon.salon_name || salonDisplayName,
-          date,
-          time,
-        },
-      }).catch(console.error);
+      const waBody = {
+        type:        'cita_confirmada',
+        to:          clientPhone,
+        clientName:  form.client_name,
+        serviceName: selectedService.name,
+        salonName:   salon.salon_name || salonDisplayName,
+        date,
+        time,
+      };
+      supabase.functions.invoke('send-whatsapp', { body: waBody })
+        .then(({ error }) => {
+          if (error) {
+            // Reintentar una vez tras 3 segundos
+            setTimeout(() => {
+              supabase.functions.invoke('send-whatsapp', { body: waBody }).catch(console.error);
+            }, 3000);
+          }
+        })
+        .catch(() => {
+          setTimeout(() => {
+            supabase.functions.invoke('send-whatsapp', { body: waBody }).catch(console.error);
+          }, 3000);
+        });
     }
   };
 
