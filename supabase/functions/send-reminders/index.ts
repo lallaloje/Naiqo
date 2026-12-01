@@ -43,6 +43,8 @@ serve(async (req) => {
 
     const sent24: string[] = [];
     const sent2:  string[] = [];
+    const failed24: string[] = [];
+    const failed2:  string[] = [];
 
     const sendReminder = async (apt: any, label: "24h" | "2h") => {
       const dt = new Date(apt.start_time);
@@ -52,16 +54,32 @@ serve(async (req) => {
       const salonAddress = [(apt.salons as any)?.address, (apt.salons as any)?.city].filter(Boolean).join(", ");
       const serviceName  = (apt.services as any)?.name || "";
 
-      // WhatsApp (solo cuando Meta esté verificado)
+      // WhatsApp — comprueba respuesta y reintenta una vez si falla
       if (apt.client_phone) {
+        const waBody = JSON.stringify({ type: "cita_recordatorio", to: apt.client_phone, clientName: apt.client_name, serviceName, salonName, date, time });
+        const waHeaders = { "Content-Type": "application/json", "Authorization": `Bearer ${supabaseService}` };
+        const sendWA = async () => {
+          const r = await fetch(`${supabaseUrl}/functions/v1/send-whatsapp`, { method: "POST", headers: waHeaders, body: waBody });
+          const json = await r.json().catch(() => ({}));
+          if (!r.ok || json.error) throw new Error(json.error || `HTTP ${r.status}`);
+        };
+        let waOk = false;
         try {
-          await fetch(`${supabaseUrl}/functions/v1/send-whatsapp`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "Authorization": `Bearer ${supabaseService}` },
-            body: JSON.stringify({ type: "cita_recordatorio", to: apt.client_phone, clientName: apt.client_name, serviceName, salonName, date, time }),
-          });
+          await sendWA();
+          waOk = true;
         } catch (e) {
-          console.error("WhatsApp reminder error:", e);
+          console.error("WhatsApp reminder error (intento 1):", apt.id, e);
+          await new Promise(res => setTimeout(res, 3000));
+          try {
+            await sendWA();
+            waOk = true;
+          } catch (e2) {
+            console.error("WhatsApp reminder error (intento 2):", apt.id, e2);
+          }
+        }
+        if (!waOk && !apt.client_email) {
+          // Sin email de respaldo y WhatsApp falló — no marcar como enviado
+          throw new Error("WhatsApp falló en ambos intentos y no hay email de respaldo");
         }
       }
 
