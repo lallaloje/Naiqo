@@ -125,6 +125,20 @@ serve(async (req) => {
                 },
               }),
             });
+            await fetch(`${supabaseUrl}/functions/v1/send-whatsapp`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${supabaseService}` },
+              body: JSON.stringify({
+                type: 'gift_card_purchased',
+                data: {
+                  code,
+                  service: service_name,
+                  buyer: buyer_name || buyer_email,
+                  recipient: recipient_name,
+                  message: message || null,
+                },
+              }),
+            });
           }
 
           console.log(`Tarjeta regalo creada: code=${code} recipient=${recipient_email}`);

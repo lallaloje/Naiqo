@@ -1,94 +1,106 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+const WHATSAPP_ACCESS_TOKEN = Deno.env.get('WHATSAPP_ACCESS_TOKEN')!;
+const PHONE_NUMBER_ID = '1022619870944360';
+
+const TEMPLATE_MAP: Record<string, string> = {
+  cita_confirmada:  'naiqo_cita_confirmada',
+  cita_recordatorio: 'naiqo_cita_recordatorio',
+  cita_pendiente:   'naiqo_cita_pendiente',
+  cita_modificada:  'naiqo_cita_modificada',
+  cita_cancelada:   'naiqo_cita_cancelada',
 };
 
-// Plantillas aprobadas en Meta — los nombres deben coincidir exactamente
-const TEMPLATES: Record<string, { name: string; language: string }> = {
-  cita_pendiente:    { name: "naiqo_cita_pendiente",    language: "es" },
-  cita_confirmada:   { name: "naiqo_cita_confirmada",   language: "es" },
-  cita_modificada:   { name: "naiqo_cita_modificada",   language: "es" },
-  cita_cancelada:    { name: "naiqo_cita_cancelada",    language: "es" },
-  cita_recordatorio: { name: "naiqo_cita_recordatorio", language: "es" },
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
+
+function normalizePhone(phone: string): string {
+  // Strip spaces, dashes, parentheses
+  let p = phone.replace(/[\s\-().]/g, '');
+  // Add Spain prefix if no country code
+  if (p.startsWith('6') || p.startsWith('7') || p.startsWith('9')) {
+    p = '34' + p;
+  }
+  // Remove leading +
+  if (p.startsWith('+')) p = p.slice(1);
+  return p;
+}
 
 serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (req.method === 'OPTIONS') {
+    return new Response(null, { headers: corsHeaders });
+  }
 
   try {
-    const token         = Deno.env.get("WHATSAPP_TOKEN")!;
-    const phoneNumberId = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID")!;
+    const { type, to, clientName, serviceName, salonName, date, time } = await req.json();
 
-    const {
-      type,         // "cita_pendiente" | "cita_confirmada" | "cita_modificada" | "cita_cancelada"
-      to,           // número destino con prefijo: "34614002867"
-      clientName,
-      serviceName,
-      salonName,
-      date,         // ej: "lunes, 3 de noviembre"
-      time,         // ej: "12:30"
-    } = await req.json();
+    if (!to) {
+      return new Response(JSON.stringify({ error: 'Falta número de destino' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
 
-    const template = TEMPLATES[type];
-    if (!template) throw new Error(`Tipo desconocido: ${type}`);
-    if (!to)       throw new Error("Falta el número de destino (to)");
+    const templateName = TEMPLATE_MAP[type];
+    if (!templateName) {
+      return new Response(JSON.stringify({ error: `Tipo desconocido: ${type}` }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
 
-    // Normalizar número: quitar +, espacios, guiones
-    const toClean = to.replace(/[\s+\-]/g, "");
+    const toPhone = normalizePhone(to);
 
-    const body = {
-      messaging_product: "whatsapp",
-      to: toClean,
-      type: "template",
-      template: {
-        name: template.name,
-        language: { code: template.language },
-        components: [
-          {
-            type: "body",
-            parameters: [
-              { type: "text", text: clientName  || "" },
-              { type: "text", text: serviceName || "" },
-              { type: "text", text: salonName   || "" },
-              { type: "text", text: date        || "" },
-              { type: "text", text: time        || "" },
+    const response = await fetch(
+      `https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`,
+      {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${WHATSAPP_ACCESS_TOKEN}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          messaging_product: 'whatsapp',
+          to: toPhone,
+          type: 'template',
+          template: {
+            name: templateName,
+            language: { code: 'es' },
+            components: [
+              {
+                type: 'body',
+                parameters: [
+                  { type: 'text', text: clientName || '' },
+                  { type: 'text', text: serviceName || '' },
+                  { type: 'text', text: salonName || '' },
+                  { type: 'text', text: date || '' },
+                  { type: 'text', text: time || '' },
+                ],
+              },
             ],
           },
-        ],
-      },
-    };
-
-    const res = await fetch(
-      `https://graph.facebook.com/v20.0/${phoneNumberId}/messages`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(body),
+        }),
       }
     );
 
-    const result = await res.json();
+    const result = await response.json();
 
-    if (!res.ok) {
-      console.error("WhatsApp API error:", JSON.stringify(result));
-      throw new Error(result?.error?.message || "Error de WhatsApp API");
+    if (!response.ok) {
+      console.error('WhatsApp API error:', JSON.stringify(result));
+      throw new Error(result.error?.message || 'Error enviando WhatsApp');
     }
 
-    return new Response(JSON.stringify({ success: true, id: result?.messages?.[0]?.id }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    return new Response(JSON.stringify({ success: true, messageId: result.messages?.[0]?.id }), {
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
 
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    console.error("send-whatsapp error:", msg);
-    return new Response(JSON.stringify({ error: msg }), {
-      status: 200,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+  } catch (error) {
+    console.error('Error:', error);
+    return new Response(JSON.stringify({ error: error instanceof Error ? error.message : 'Error desconocido' }), {
+      status: 500,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   }
 });
