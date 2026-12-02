@@ -66,7 +66,7 @@ async function generateCaption(category: Category): Promise<string> {
       'content-type': 'application/json',
     },
     body: JSON.stringify({
-      model: 'claude-haiku-4-5',
+      model: 'claude-haiku-3-5',
       max_tokens: 400,
       messages: [{ role: 'user', content: CATEGORY_PROMPTS[category] }],
     }),
@@ -135,7 +135,6 @@ serve(async (req) => {
     // Elegir categoría según día de la semana (rotativa)
     const dayOfWeek = new Date().getDay(); // 0=Dom … 6=Sáb
     // Publicamos Lun(1), Mié(3), Vie(5)
-    const categoryIndex = [1, 3, 5].indexOf(dayOfWeek);
     // Rotar categorías: Lun=stat, Mié=mistake, Vie=tip, siguiente semana=transformation
     const weekNumber = Math.floor(Date.now() / (7 * 24 * 3600 * 1000));
     const categoryIndex = [1, 3, 5].indexOf(dayOfWeek);
