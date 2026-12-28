@@ -37,6 +37,18 @@ const SERVICES = [
   'Extensiones de uñas'
 ];
 
+// Duración y precio orientativos (se pueden editar luego en Servicios)
+const SERVICE_DEFAULTS: Record<string, { duration_minutes: number; price: number }> = {
+  'Manicura clásica':            { duration_minutes: 45,  price: 20 },
+  'Manicura semipermanente':     { duration_minutes: 60,  price: 30 },
+  'Uñas de gel':                 { duration_minutes: 90,  price: 45 },
+  'Uñas acrílicas':              { duration_minutes: 120, price: 55 },
+  'Pedicura':                    { duration_minutes: 60,  price: 35 },
+  'Nail art':                    { duration_minutes: 30,  price: 15 },
+  'Tratamientos de hidratación': { duration_minutes: 30,  price: 20 },
+  'Extensiones de uñas':         { duration_minutes: 120, price: 60 },
+};
+
 export const Onboarding = ({ onComplete, onSkip }: OnboardingProps) => {
   const navigate = useNavigate();
   const [currentStep, setCurrentStep] = useState<OnboardingStep>('welcome');
@@ -65,7 +77,7 @@ export const Onboarding = ({ onComplete, onSkip }: OnboardingProps) => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      await supabase
+      const { data: salon } = await supabase
         .from('salons')
         .update({
           onboarding_completed: true,
@@ -76,7 +88,33 @@ export const Onboarding = ({ onComplete, onSkip }: OnboardingProps) => {
             completed_at: new Date().toISOString()
           }
         })
-        .eq('user_id', user.id);
+        .eq('user_id', user.id)
+        .select('id')
+        .maybeSingle();
+
+      // Crear de verdad los servicios elegidos (si no existen ya) para que
+      // la página pública de reservas no quede vacía.
+      if (salon?.id && selectedServices.length > 0) {
+        const { data: existing } = await supabase
+          .from('services')
+          .select('name')
+          .eq('salon_id', salon.id);
+        const existingNames = new Set((existing || []).map(s => s.name.toLowerCase()));
+        const rows = selectedServices
+          .filter(name => !existingNames.has(name.toLowerCase()))
+          .map(name => ({
+            name,
+            ...SERVICE_DEFAULTS[name],
+            salon_id: salon.id,
+            user_id: user.id,
+            active: true,
+            center_id: null,
+          }));
+        if (rows.length > 0) {
+          const { error: svcError } = await supabase.from('services').insert(rows as any);
+          if (svcError) console.error('Error creating onboarding services:', svcError);
+        }
+      }
     } catch (error) {
       console.error('Error saving onboarding data:', error);
     }
