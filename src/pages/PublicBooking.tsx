@@ -381,8 +381,9 @@ const PublicBooking = () => {
       const localDate = selectedDate.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
       const localTime = selectedSlot;
 
-      // Si el servicio tiene precio → comprobar tarjeta guardada o ir a Stripe
-      if (selectedService.price && selectedService.price > 0) {
+      // Siempre se exige tarjeta (política de cancelación), tenga o no precio el servicio:
+      // comprobar tarjeta guardada o ir a Stripe
+      {
         // Comprobar si ya tiene tarjeta guardada
         const { data: cardCheck } = await supabase.functions.invoke('check-saved-card', {
           body: { clientEmail: form.client_email || null, clientPhone: form.client_phone || null },
