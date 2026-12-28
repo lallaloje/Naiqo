@@ -7,6 +7,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { MobileLayout } from '@/components/MobileLayout';
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
+import SetupChecklist from '@/components/SetupChecklist';
 import { TouchButton } from '@/components/ui/touch-button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -396,6 +397,9 @@ export default function Dashboard() {
           )}
         </CardContent>
       </Card>
+
+      {/* Primeros pasos (desaparece al completarse) */}
+      {user && <SetupChecklist userId={user.id} />}
 
       {/* Stats grid */}
       <div className="flex items-center justify-between mb-1">
